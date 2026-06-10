@@ -1,0 +1,68 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Users — only the owner or admin can read/write their own doc
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+      // Sub-collections
+      match /rankLegs/{leg}   { allow read, write: if request.auth != null && request.auth.uid == uid; }
+      match /rankHistory/{h}  { allow read, write: if request.auth != null && request.auth.uid == uid; }
+    }
+
+    // Draws — anyone can read; only backend (Cloud Functions) writes
+    match /draws/{drawId} {
+      allow read: if true;
+      allow write: if false; // only Cloud Functions write draws
+    }
+
+    // Tickets — owner can read their own
+    match /tickets/{ticketId} {
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    // Transactions — owner can read their own
+    match /transactions/{txId} {
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    // Withdrawals — owner can read
+    match /withdrawals/{wId} {
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    // Transfers — sender or receiver can read
+    match /userTransfers/{tId} {
+      allow read: if request.auth != null &&
+        (resource.data.uid == request.auth.uid ||
+         resource.data.receiverUid == request.auth.uid);
+      allow write: if false;
+    }
+
+    // Complaints — owner can read
+    match /complaints/{cId} {
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    // Announcements — anyone can read
+    match /announcements/{aId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Settings — public read (deposit wallet address etc.)
+    match /settings/{sId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Everything else — deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
